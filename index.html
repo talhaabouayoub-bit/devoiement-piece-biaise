@@ -153,15 +153,13 @@ li{margin:4px 0}
 
 <section class="card" data-tabpanel="pose">
   <h2>Calculer la gaine avant pose</h2>
-  <p class="hint"><b>D'axe à axe</b> : mesuré entre les lignes médianes des deux gaines, perpendiculairement à elles. <b>Emboîtement</b> : longueur de gaine qui rentre dans chaque coude (0 pour un assemblage à cadres ou à brides).</p>
+  <p class="hint"><b>D'axe à axe</b> : mesuré entre les lignes médianes des deux gaines, perpendiculairement à elles. Assemblage cadre contre cadre : la longueur calculée est celle de la gaine d'un cadre à l'autre, à fabriquer ou à couper telle quelle.</p>
   <div class="grid">
     <div class="full"><label for="g_dec">Décalage à rattraper, d'axe à axe (mm)</label><input id="g_dec" inputmode="decimal" autocomplete="off" value="1445"></div>
-    <div class="full"><label for="g_decC">Décalage obtenu avec les deux coudes (et pièces biaises) emboîtés sans gaine (mm)</label><input id="g_decC" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
-    <div class="full"><label for="g_emb">Emboîtement de chaque côté (mm)</label><input id="g_emb" inputmode="decimal" autocomplete="off" value="0"></div>
+    <div class="full"><label for="g_decC">Décalage obtenu avec les deux coudes (et pièces biaises) assemblés cadre contre cadre, sans gaine (mm)</label><input id="g_decC" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
   </div>
   <div class="res">
-    <div class="main"><div class="k">Longueur visible de gaine</div><div class="v" id="o_vis">—</div></div>
-    <div><div class="k">Longueur de fabrication / de coupe totale</div><div class="v" id="o_tot">—</div></div>
+    <div class="main"><div class="k">Longueur de gaine, cadre à cadre</div><div class="v" id="o_vis">—</div></div>
   </div>
   <div class="err" id="poseErr"></div>
   <div class="steps" id="poseSteps"></div>
@@ -204,7 +202,7 @@ li{margin:4px 0}
 "use strict";
 var DEG = Math.PI / 180;
 var KEY = "devoiement-piece-biaise-v1";
-var FIELDS = ["a_connu","b_coude","b_larg","b_biais","b_voulu","p_d","p_L","d_dep","g_dec","g_decC","g_emb","t_coupe","t_recul"];
+var FIELDS = ["a_connu","b_coude","b_larg","b_biais","b_voulu","p_d","p_L","d_dep","g_dec","g_decC","t_coupe","t_recul"];
 var state = { mode: "biais", tab: "dep" };
 var lastTabAngle = null;
 
@@ -345,25 +343,22 @@ function majDepassement(A){
 }
 function majPose(A){
   var r = null;
-  marquer(["g_dec","g_decC","g_emb"]);
+  marquer(["g_dec","g_decC"]);
   try {
     if (!A) throw new Saisie("Corrige d'abord l'angle réel en haut.");
     var D = lire("g_dec", "décalage à rattraper", true);
-    var Dc = lire("g_decC", "décalage des coudes emboîtés", false);
-    var e = lire("g_emb", "emboîtement", false);
-    if (Dc > D) throw new Saisie("Le décalage des coudes emboîtés (" + fL(Dc) + ") dépasse le décalage à rattraper (" + fL(D) + ") : même sans gaine tu passerais l'axe. Impossible avec ces coudes.", "g_decC");
-    var vis = (D - Dc) / A.sin, tot = vis + 2 * e;
+    var Dc = lire("g_decC", "décalage des coudes assemblés", false);
+    if (Dc > D) throw new Saisie("Le décalage des coudes assemblés (" + fL(Dc) + ") dépasse le décalage à rattraper (" + fL(D) + ") : même sans gaine tu passerais l'axe. Impossible avec ces coudes.", "g_decC");
+    var vis = (D - Dc) / A.sin;
     $("o_vis").textContent = fL(vis);
-    $("o_tot").textContent = fL(tot);
     $("poseSteps").textContent =
-      "Longueur visible = (décalage − décalage des coudes) ÷ sin(angle réel)\n" +
-      "= (" + fS(D) + " − " + fS(Dc) + ") ÷ sin(" + fA(A.a) + ") = " + fS(D - Dc) + " ÷ " + f3(A.sin) + " = " + fL(vis) + "\n" +
-      "Longueur totale = visible + 2 × emboîtement = " + fN(vis) + " + 2 × " + fS(e) + " = " + fL(tot);
+      "Longueur cadre à cadre = (décalage − décalage des coudes) ÷ sin(angle réel)\n" +
+      "= (" + fS(D) + " − " + fS(Dc) + ") ÷ sin(" + fA(A.a) + ") = " + fS(D - Dc) + " ÷ " + f3(A.sin) + " = " + fL(vis);
     erreur("poseErr", null);
     r = { D: D, vis: vis };
   } catch(err){
-    $("o_vis").textContent = "—"; $("o_tot").textContent = "—"; $("poseSteps").textContent = "";
-    erreur("poseErr", err); marquer(["g_dec","g_decC","g_emb"], err);
+    $("o_vis").textContent = "—"; $("poseSteps").textContent = "";
+    erreur("poseErr", err); marquer(["g_dec","g_decC"], err);
   }
   return r;
 }
@@ -457,7 +452,7 @@ function dessiner(angle, info){
 
   // libellé le long de la gaine droite
   var mx = (x1 + x2) / 2, my = (y1 + y2) / 2, lab = "gaine droite";
-  if (info.vis !== undefined) lab = "visible " + fN(info.vis);
+  if (info.vis !== undefined) lab = "gaine " + fN(info.vis);
   if (info.coupe !== undefined) lab = "couper " + fN(info.coupe);
   if (info.cFaite !== undefined) lab = "coupé " + fN(info.cFaite);
   svg.appendChild(el("text", { x: mx + 14, y: my + 4 }, lab));
