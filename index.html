@@ -64,7 +64,20 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:16px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
 th:first-child,td:first-child{text-align:left}
 tr.cur td{font-weight:700;color:var(--acc)}
-.inv{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.zone{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:4px 0 8px}
+.resultat{margin-top:16px;padding:12px 14px;border:2px solid var(--acc);border-radius:12px;background:var(--bg);
+  background:color-mix(in srgb, var(--acc) 9%, var(--card))}
+.resultat .zone{color:var(--acc);margin-top:0}
+.resultat .steps{background:var(--card)}
+.resultat.petit{margin-top:10px}
+.resultat .v{font-size:30px;font-weight:700;color:var(--acc)}
+.aide{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.aide summary{min-height:52px;display:flex;align-items:center;font-weight:600;cursor:pointer;list-style:none}
+.aide summary::-webkit-details-marker{display:none}
+.aide summary::before{content:"+";display:inline-block;width:22px;font-size:22px;font-weight:700;color:var(--acc);flex:none}
+.aide[open] summary::before{content:"−"}
+.aide[open]{padding-bottom:12px}
+.aide .hint{margin-top:0}
 .btn{width:100%;min-height:50px;margin-top:10px;border:0;border-radius:10px;background:var(--acc);color:var(--acc-txt);
   font:inherit;font-weight:600;cursor:pointer}
 .btn:disabled{opacity:.4}
@@ -93,48 +106,67 @@ li{margin:4px 0}
   </div>
 
   <div data-panel="connu">
+    <div class="zone">Ta saisie</div>
     <label for="a_connu">Angle réel (°)</label>
     <input id="a_connu" inputmode="decimal" autocomplete="off" value="45">
   </div>
 
   <div data-panel="biais">
     <p class="hint"><b>Pièce biaise</b> : tronçon ajouté contre chaque coude, dont un côté est plus long que l'autre ; le <b>biais</b> est cette différence, mesurée sur la face qui est dans le plan du dévoiement. Elle ouvre l'angle du coude.</p>
+    <div class="zone">Tes mesures</div>
     <div class="grid">
       <div><label for="b_coude">Angle du coude (°)</label><input id="b_coude" inputmode="decimal" autocomplete="off" value="45"></div>
       <div><label for="b_larg">Largeur de la face (mm)</label><input id="b_larg" inputmode="decimal" autocomplete="off" value="900"></div>
       <div class="full"><label for="b_biais">Biais (mm)</label><input id="b_biais" inputmode="decimal" autocomplete="off" value="150"></div>
     </div>
-    <table id="tbl" aria-label="Biais vers angle réel">
-      <thead><tr><th>Biais</th><th>+ angle</th><th>Angle réel</th><th>Coef</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <div class="err" id="tblErr"></div>
-    <div class="inv">
-      <label for="b_voulu">Calcul inverse — angle réel voulu (°)</label>
-      <input id="b_voulu" inputmode="decimal" autocomplete="off" value="55">
-      <div class="res"><div class="main"><div class="k">Biais à fabriquer</div><div class="v" id="invOut">—</div></div></div>
-      <div class="err" id="invErr"></div>
-      <div class="steps" id="invSteps"></div>
-    </div>
   </div>
 
   <div data-panel="pente">
     <p class="hint">Sur la gaine posée, fais deux marques à une distance <b>L</b> l'une de l'autre. <b>d</b> = variation de la distance à un mur (ou au plafond) parallèle aux axes, entre les deux marques.</p>
+    <div class="zone">Tes mesures</div>
     <div class="grid">
       <div><label for="p_d">d (mm)</label><input id="p_d" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
       <div><label for="p_L">L (mm)</label><input id="p_L" inputmode="decimal" autocomplete="off" value="1000"></div>
     </div>
   </div>
 
-  <div class="big" id="angleBig">—</div>
-  <div class="coef" id="angleCoefBox">Coef <span id="angleCoef">—</span></div>
-  <div class="sub" id="angleSub"></div>
-  <table id="tblCoef" aria-label="Coefs des coudes courants">
-    <thead><tr><th>Coude</th><th>Coef (1 ÷ sin)</th></tr></thead>
-    <tbody></tbody>
-  </table>
-  <div class="err" id="angleErr"></div>
-  <div class="steps" id="angleSteps"></div>
+  <div class="resultat" id="angleRes">
+    <div class="zone">Résultat — angle réel</div>
+    <div class="big" id="angleBig">—</div>
+    <div class="coef" id="angleCoefBox">Coef <span id="angleCoef">—</span></div>
+    <div class="sub" id="angleSub"></div>
+    <div class="err" id="angleErr"></div>
+    <div class="steps" id="angleSteps"></div>
+  </div>
+
+  <details class="aide" data-panel="biais" id="aideInv">
+    <summary>Quel biais fabriquer pour un angle voulu ?</summary>
+    <p class="hint">Avec l'angle du coude et la largeur de face saisis plus haut.</p>
+    <label for="b_voulu">Angle réel voulu (°)</label>
+    <input id="b_voulu" inputmode="decimal" autocomplete="off" value="55">
+    <div class="resultat petit"><div class="zone">Biais à fabriquer</div><div class="v" id="invOut">—</div>
+      <div class="err" id="invErr"></div>
+      <div class="steps" id="invSteps"></div>
+    </div>
+  </details>
+
+  <details class="aide" data-panel="biais" id="aideTbl">
+    <summary>Tableau biais → angle réel</summary>
+    <p class="hint">Pour l'angle du coude et la largeur saisis plus haut.</p>
+    <table id="tbl" aria-label="Biais vers angle réel">
+      <thead><tr><th>Biais</th><th>+ angle</th><th>Angle réel</th><th>Coef</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="err" id="tblErr"></div>
+  </details>
+
+  <details class="aide" id="aideCoef">
+    <summary>Coefs des coudes courants</summary>
+    <table id="tblCoef" aria-label="Coefs des coudes courants">
+      <thead><tr><th>Coude</th><th>Coef (1 ÷ sin)</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </details>
 </section>
 
 <!-- ============ ONGLETS ============ -->
