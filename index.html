@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a66c2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<title>Dévoiement – coupe de gaine</title>
+<style>
+:root{
+  --bg:#f2f2f7; --card:#fff; --txt:#1c1c1e; --mute:#6c6c70; --line:#d1d1d6;
+  --acc:#0a66c2; --acc-txt:#fff; --ok:#1b7f3b; --err:#c62828; --err-bg:#fdecea;
+  --gaine:#b9c6d3; --biais:#e08a00; --axe:#8e8e93;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#000; --card:#1c1c1e; --txt:#f2f2f7; --mute:#a1a1a6; --line:#3a3a3c;
+    --acc:#4ea1ff; --acc-txt:#000; --ok:#5fd38a; --err:#ff6b6b; --err-bg:#3a1414;
+    --gaine:#4a5866; --biais:#ffb340; --axe:#8e8e93;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--txt);
+  font:17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  padding:12px 12px calc(24px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+h1{font-size:24px;margin:4px 0 2px}
+h2{font-size:19px;margin:0 0 6px}
+.def,.hint{color:var(--mute);font-size:14px;margin:2px 0 10px}
+.def b,.hint b{color:var(--txt);font-weight:600}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+.seg{display:flex;gap:6px;margin:6px 0 12px}
+.seg button,.tabs button{flex:1;min-height:50px;border:1px solid var(--line);border-radius:10px;
+  background:transparent;color:var(--txt);font:inherit;font-size:15px;font-weight:600;padding:6px 4px;cursor:pointer;min-width:0}
+.seg button[aria-pressed="true"],.tabs button[aria-pressed="true"]{background:var(--acc);color:var(--acc-txt);border-color:var(--acc)}
+.tabs{display:flex;gap:6px;position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.grid>div{min-width:0}
+.grid .full{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+input{width:100%;min-width:0;font:inherit;font-size:22px;padding:10px 12px;min-height:54px;border-radius:10px;
+  border:1px solid var(--line);background:var(--bg);color:var(--txt)}
+input:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+input.bad{border-color:var(--err);outline-color:var(--err)}
+.big{font-size:44px;font-weight:700;line-height:1.1;margin:6px 0 0}
+.sub{color:var(--mute);font-size:14px}
+.res{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
+.res div{background:var(--bg);border-radius:10px;padding:10px 12px}
+.res .k{font-size:14px;color:var(--mute)}
+.res .v{font-size:30px;font-weight:700}
+.res .main .v{color:var(--acc)}
+.err{display:none;background:var(--err-bg);color:var(--err);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:600}
+.err.on{display:block}
+.steps{font-family:ui-monospace,Menlo,monospace;font-size:13px;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;
+  padding:10px 12px;margin-top:10px;white-space:pre-wrap}
+.steps:empty{display:none}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:16px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+tr.cur td{font-weight:700;color:var(--acc)}
+.inv{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.btn{width:100%;min-height:50px;margin-top:10px;border:0;border-radius:10px;background:var(--acc);color:var(--acc-txt);
+  font:inherit;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.4}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--txt);font:12px -apple-system,sans-serif}
+svg .mute{fill:var(--mute)}
+ul{padding-left:20px;margin:6px 0}
+li{margin:4px 0}
+.warn{font-size:14px;color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<h1>Dévoiement</h1>
+<p class="def"><b>Dévoiement</b> : décalage entre deux axes parallèles, fait avec deux coudes identiques et une gaine droite entre les deux. Toutes les longueurs sont en mm.</p>
+
+<!-- ============ ANGLE RÉEL (partagé) ============ -->
+<section class="card" id="angleCard">
+  <h2>Angle réel</h2>
+  <p class="hint">Angle entre la gaine droite et les axes, coudes posés. C'est lui qui sert à tous les calculs.</p>
+  <div class="seg" id="modeSeg">
+    <button type="button" data-mode="connu">Angle connu</button>
+    <button type="button" data-mode="biais">Pièce biaise</button>
+    <button type="button" data-mode="pente">Pente mesurée</button>
+  </div>
+
+  <div data-panel="connu">
+    <label for="a_connu">Angle réel (°)</label>
+    <input id="a_connu" inputmode="decimal" autocomplete="off" value="45">
+  </div>
+
+  <div data-panel="biais">
+    <p class="hint"><b>Pièce biaise</b> : tronçon ajouté contre chaque coude, dont un côté est plus long que l'autre ; le <b>biais</b> est cette différence, mesurée sur la face qui est dans le plan du dévoiement. Elle ouvre l'angle du coude.</p>
+    <div class="grid">
+      <div><label for="b_coude">Angle du coude (°)</label><input id="b_coude" inputmode="decimal" autocomplete="off" value="45"></div>
+      <div><label for="b_larg">Largeur de la face (mm)</label><input id="b_larg" inputmode="decimal" autocomplete="off" value="900"></div>
+      <div class="full"><label for="b_biais">Biais (mm)</label><input id="b_biais" inputmode="decimal" autocomplete="off" value="150"></div>
+    </div>
+    <table id="tbl" aria-label="Biais vers angle réel">
+      <thead><tr><th>Biais</th><th>Angle ajouté</th><th>Angle réel</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="err" id="tblErr"></div>
+    <div class="inv">
+      <label for="b_voulu">Calcul inverse — angle réel voulu (°)</label>
+      <input id="b_voulu" inputmode="decimal" autocomplete="off" value="55">
+      <div class="res"><div class="main"><div class="k">Biais à fabriquer</div><div class="v" id="invOut">—</div></div></div>
+      <div class="err" id="invErr"></div>
+      <div class="steps" id="invSteps"></div>
+    </div>
+  </div>
+
+  <div data-panel="pente">
+    <p class="hint">Sur la gaine posée, fais deux marques à une distance <b>L</b> l'une de l'autre. <b>d</b> = variation de la distance à un mur (ou au plafond) parallèle aux axes, entre les deux marques.</p>
+    <div class="grid">
+      <div><label for="p_d">d (mm)</label><input id="p_d" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
+      <div><label for="p_L">L (mm)</label><input id="p_L" inputmode="decimal" autocomplete="off" value="1000"></div>
+    </div>
+  </div>
+
+  <div class="big" id="angleBig">—</div>
+  <div class="sub" id="angleSub"></div>
+  <div class="err" id="angleErr"></div>
+  <div class="steps" id="angleSteps"></div>
+</section>
+
+<!-- ============ ONGLETS ============ -->
+<nav class="tabs" id="tabs">
+  <button type="button" data-tab="dep">Corriger un dépassement</button>
+  <button type="button" data-tab="pose">Gaine avant pose</button>
+  <button type="button" data-tab="apres">Angle après coup</button>
+</nav>
+
+<section class="card" data-tabpanel="dep">
+  <h2>Corriger un dépassement</h2>
+  <p class="hint">Tu as dépassé l'axe visé : on raccourcit seulement la gaine droite, les coudes ne bougent pas. Mesure le dépassement perpendiculairement aux axes.</p>
+  <label for="d_dep">Dépassement (mm)</label>
+  <input id="d_dep" inputmode="decimal" autocomplete="off" value="300">
+  <div class="res">
+    <div class="main"><div class="k">Longueur à couper</div><div class="v" id="o_coupe">—</div></div>
+    <div><div class="k">Première coupe prudente (coupe − 10 mm)</div><div class="v" id="o_prud">—</div></div>
+    <div><div class="k">Recul de la suite du réseau, dans le sens des axes</div><div class="v" id="o_recul">—</div></div>
+  </div>
+  <div class="err" id="depErr"></div>
+  <div class="steps" id="depSteps"></div>
+</section>
+
+<section class="card" data-tabpanel="pose">
+  <h2>Calculer la gaine avant pose</h2>
+  <p class="hint"><b>D'axe à axe</b> : mesuré entre les lignes médianes des deux gaines, perpendiculairement à elles. <b>Emboîtement</b> : longueur de gaine qui rentre dans chaque coude (0 pour un assemblage à cadres ou à brides).</p>
+  <div class="grid">
+    <div class="full"><label for="g_dec">Décalage à rattraper, d'axe à axe (mm)</label><input id="g_dec" inputmode="decimal" autocomplete="off" value="1445"></div>
+    <div class="full"><label for="g_decC">Décalage obtenu avec les deux coudes (et pièces biaises) emboîtés sans gaine (mm)</label><input id="g_decC" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
+    <div class="full"><label for="g_emb">Emboîtement de chaque côté (mm)</label><input id="g_emb" inputmode="decimal" autocomplete="off" value="0"></div>
+  </div>
+  <div class="res">
+    <div class="main"><div class="k">Longueur visible de gaine</div><div class="v" id="o_vis">—</div></div>
+    <div><div class="k">Longueur de fabrication / de coupe totale</div><div class="v" id="o_tot">—</div></div>
+  </div>
+  <div class="err" id="poseErr"></div>
+  <div class="steps" id="poseSteps"></div>
+</section>
+
+<section class="card" data-tabpanel="apres">
+  <h2>Trouver l'angle après coup</h2>
+  <p class="hint">Une coupe déjà faite sur la gaine droite a réduit le décalage. Mesure de combien, perpendiculairement aux axes. Cet onglet n'utilise pas l'angle du haut : il le retrouve.</p>
+  <div class="grid">
+    <div><label for="t_coupe">Coupe faite (mm)</label><input id="t_coupe" inputmode="decimal" autocomplete="off" value="370"></div>
+    <div><label for="t_recul">Recul perpendiculaire aux axes (mm)</label><input id="t_recul" inputmode="decimal" autocomplete="off" value="300"></div>
+  </div>
+  <div class="res"><div class="main"><div class="k">Angle réel retrouvé</div><div class="v" id="o_ang">—</div></div></div>
+  <div class="err" id="apresErr"></div>
+  <div class="steps" id="apresSteps"></div>
+  <button type="button" class="btn" id="useAngle" disabled>Prendre cet angle comme « Angle connu »</button>
+</section>
+
+<!-- ============ SCHÉMA ============ -->
+<section class="card">
+  <h2>Schéma</h2>
+  <svg id="schema" viewBox="0 0 360 230" role="img" aria-label="Schéma du dévoiement"></svg>
+  <p class="hint">Schéma de principe, pas à l'échelle ; seul l'angle de la gaine suit l'angle réel.</p>
+</section>
+
+<!-- ============ RAPPELS ============ -->
+<section class="card">
+  <h2>Rappels</h2>
+  <ul>
+    <li>Coupe d'abord un peu moins et monte à blanc (assemblage d'essai sans fixer).</li>
+    <li>Les deux coudes et les deux pièces biaises doivent être identiques, sinon la sortie n'est plus parallèle.</li>
+    <li>En gaine rectangulaire, le biais se mesure sur la face qui est dans le plan du dévoiement.</li>
+    <li>Mesure le dépassement perpendiculairement aux axes.</li>
+  </ul>
+  <p class="warn">Le résultat dépend de la justesse de tes mesures et de l'angle réel des coudes (un coude vendu 45° ne fait pas toujours 45°). Il ne remplace pas une vérification à blanc.</p>
+</section>
+
+<script>
+(function(){
+"use strict";
+var DEG = Math.PI / 180;
+var KEY = "devoiement-piece-biaise-v1";
+var FIELDS = ["a_connu","b_coude","b_larg","b_biais","b_voulu","p_d","p_L","d_dep","g_dec","g_decC","g_emb","t_coupe","t_recul"];
+var state = { mode: "biais", tab: "dep" };
+var lastTabAngle = null;
+
+function $(id){ return document.getElementById(id); }
+
+/* ---------- formats (affichage seulement) ---------- */
+function virg(s){ return String(s).replace(".", ","); }
+function fA(a){ return virg(a.toFixed(1)) + "°"; }                    // angle au 0,1°
+function fA5(a){ return virg((Math.round(a * 2) / 2).toFixed(1)) + "°"; } // angle au 0,5°
+function fL(v){                                                        // longueur au mm
+  var n = Math.round(v); if (n === 0) n = 0;
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " mm";
+}
+function fN(v){ var n = Math.round(v); if (n === 0) n = 0; return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+function f3(x){ return virg(x.toFixed(3)); }
+function fS(v){ // saisie brute, sans zéros inutiles
+  return virg(String(Math.round(v * 1000) / 1000));
+}
+
+/* ---------- lecture et contrôle des saisies ---------- */
+function Saisie(msg, id){ this.message = msg; this.id = id; }
+function lire(id, nom, strict){
+  var el = $(id);
+  var raw = el.value.trim().replace(/\s/g, "").replace(",", ".");
+  if (raw === "") throw new Saisie("Champ vide : " + nom + ".", id);
+  var v = Number(raw);
+  if (!isFinite(v)) throw new Saisie(nom + " : « " + el.value + " » n'est pas un nombre.", id);
+  if (v < 0) throw new Saisie(nom + " : une valeur négative est impossible.", id);
+  if (strict && v === 0) throw new Saisie(nom + " : doit être plus grand que 0.", id);
+  return v;
+}
+function marquer(ids, e){
+  ids.forEach(function(id){ $(id).classList.remove("bad"); });
+  if (e && e.id) $(e.id).classList.add("bad");
+}
+function erreur(boxId, e){
+  var b = $(boxId);
+  if (e){ b.textContent = e.message; b.classList.add("on"); }
+  else { b.textContent = ""; b.classList.remove("on"); }
+}
+function controleAngle(a, quoi){
+  if (a <= 0) throw new Saisie(quoi + " à 0° : pas de dévoiement possible.");
+  if (a > 90) throw new Saisie(quoi + " de " + fA(a) + " : au-delà de 90°, impossible. Réduis le biais ou l'angle du coude.");
+}
+
+/* ---------- angle réel ---------- */
+function calcAngle(){
+  var steps = [], a, extra = {};
+  if (state.mode === "connu"){
+    a = lire("a_connu", "angle réel", true);
+    steps.push("Angle saisi : " + fA(a));
+  } else if (state.mode === "biais"){
+    var coude = lire("b_coude", "angle du coude", true);
+    var larg = lire("b_larg", "largeur de la face", true);
+    var b = lire("b_biais", "biais", false);
+    var delta = Math.atan(b / larg) / DEG;
+    a = coude + delta;
+    steps.push("Angle ajouté par la pièce biaise : arctan(" + fS(b) + " ÷ " + fS(larg) + ") = " + fA(delta));
+    steps.push("Angle réel : " + fS(coude) + " + " + virg(delta.toFixed(1)) + " = " + fA(a));
+    extra = { coude: coude, larg: larg, biais: b, delta: delta };
+  } else {
+    var d = lire("p_d", "d", true);
+    var L = lire("p_L", "L", true);
+    if (d > L) throw new Saisie("d (" + fL(d) + ") est plus grand que L (" + fL(L) + ") : impossible. d se mesure entre deux marques distantes de L le long de la gaine ; vérifie tes mesures.", "p_d");
+    a = Math.asin(d / L) / DEG;
+    steps.push("sin(angle) = d ÷ L = " + fS(d) + " ÷ " + fS(L) + " = " + f3(d / L));
+    steps.push("Angle réel : arcsin(" + f3(d / L) + ") = " + fA(a));
+    extra = { d: d, L: L };
+  }
+  controleAngle(a, "Angle réel");
+  return { a: a, sin: Math.sin(a * DEG), cos: Math.cos(a * DEG), steps: steps, extra: extra };
+}
+
+/* ---------- tableau biais → angle + calcul inverse ---------- */
+function majTableau(){
+  var tb = document.querySelector("#tbl tbody"); tb.innerHTML = "";
+  var coude, larg;
+  try {
+    coude = lire("b_coude", "angle du coude", true);
+    larg = lire("b_larg", "largeur de la face", true);
+    erreur("tblErr", null);
+  } catch(e){ erreur("tblErr", e); return; }
+  var cur = null; try { cur = lire("b_biais", "biais", false); } catch(e){}
+  [50,100,150,200,250,300].forEach(function(b){
+    var delta = Math.atan(b / larg) / DEG, a = coude + delta;
+    var tr = document.createElement("tr");
+    if (cur !== null && Math.abs(cur - b) < 1e-9) tr.className = "cur";
+    tr.innerHTML = "<td>" + b + " mm</td><td>+ " + fA(delta) + "</td><td>" + (a > 90 ? "> 90° impossible" : fA(a)) + "</td>";
+    tb.appendChild(tr);
+  });
+}
+function majInverse(){
+  var out = $("invOut"), st = $("invSteps");
+  marquer(["b_voulu"]);
+  try {
+    var coude = lire("b_coude", "angle du coude", true);
+    var larg = lire("b_larg", "largeur de la face", true);
+    var v = lire("b_voulu", "angle réel voulu", true);
+    if (v <= coude) throw new Saisie("L'angle voulu (" + fA(v) + ") doit être plus grand que l'angle du coude (" + fA(coude) + ") : une pièce biaise ouvre l'angle, elle ne le referme pas.", "b_voulu");
+    if (v > 90) throw new Saisie("Angle voulu de " + fA(v) + " : au-delà de 90°, impossible.", "b_voulu");
+    var ecart = v - coude, t = Math.tan(ecart * DEG), b = larg * t;
+    out.textContent = fL(b);
+    st.textContent = "Biais = largeur × tan(angle voulu − angle du coude)\n" +
+      "= " + fS(larg) + " × tan(" + fS(v) + " − " + fS(coude) + ") = " + fS(larg) + " × tan(" + fA(ecart) + ")\n" +
+      "= " + fS(larg) + " × " + f3(t) + " = " + fL(b);
+    erreur("invErr", null);
+  } catch(e){
+    out.textContent = "—"; st.textContent = ""; erreur("invErr", e); marquer(["b_voulu"], e);
+  }
+}
+
+/* ---------- onglets ---------- */
+function majDepassement(A){
+  var r = {};
+  marquer(["d_dep"]);
+  try {
+    if (!A) throw new Saisie("Corrige d'abord l'angle réel en haut.");
+    var dep = lire("d_dep", "dépassement", false);
+    var coupe = dep / A.sin, prud = Math.max(0, coupe - 10), recul = coupe * A.cos;
+    $("o_coupe").textContent = fL(coupe);
+    $("o_prud").textContent = fL(prud);
+    $("o_recul").textContent = fL(recul);
+    var s = [];
+    s.push("Coupe = dépassement ÷ sin(angle réel)");
+    s.push("= " + fS(dep) + " ÷ sin(" + fA(A.a) + ") = " + fS(dep) + " ÷ " + f3(A.sin) + " = " + fL(coupe));
+    if (state.mode === "pente") s.push("ou : dépassement × L ÷ d = " + fS(dep) + " × " + fS(A.extra.L) + " ÷ " + fS(A.extra.d) + " = " + fL(dep * A.extra.L / A.extra.d));
+    s.push("Première coupe prudente = " + fN(coupe) + " − 10 = " + fL(prud));
+    s.push("Recul de la suite = coupe × cos(angle réel)");
+    s.push("= " + fN(coupe) + " × cos(" + fA(A.a) + ") = " + fN(coupe) + " × " + f3(A.cos) + " = " + fL(recul));
+    $("depSteps").textContent = s.join("\n");
+    erreur("depErr", null);
+    r = { dep: dep, coupe: coupe };
+  } catch(e){
+    ["o_coupe","o_prud","o_recul"].forEach(function(id){ $(id).textContent = "—"; });
+    $("depSteps").textContent = ""; erreur("depErr", e); marquer(["d_dep"], e); r = null;
+  }
+  return r;
+}
+function majPose(A){
+  var r = null;
+  marquer(["g_dec","g_decC","g_emb"]);
+  try {
+    if (!A) throw new Saisie("Corrige d'abord l'angle réel en haut.");
+    var D = lire("g_dec", "décalage à rattraper", true);
+    var Dc = lire("g_decC", "décalage des coudes emboîtés", false);
+    var e = lire("g_emb", "emboîtement", false);
+    if (Dc > D) throw new Saisie("Le décalage des coudes emboîtés (" + fL(Dc) + ") dépasse le décalage à rattraper (" + fL(D) + ") : même sans gaine tu passerais l'axe. Impossible avec ces coudes.", "g_decC");
+    var vis = (D - Dc) / A.sin, tot = vis + 2 * e;
+    $("o_vis").textContent = fL(vis);
+    $("o_tot").textContent = fL(tot);
+    $("poseSteps").textContent =
+      "Longueur visible = (décalage − décalage des coudes) ÷ sin(angle réel)\n" +
+      "= (" + fS(D) + " − " + fS(Dc) + ") ÷ sin(" + fA(A.a) + ") = " + fS(D - Dc) + " ÷ " + f3(A.sin) + " = " + fL(vis) + "\n" +
+      "Longueur totale = visible + 2 × emboîtement = " + fN(vis) + " + 2 × " + fS(e) + " = " + fL(tot);
+    erreur("poseErr", null);
+    r = { D: D, vis: vis };
+  } catch(err){
+    $("o_vis").textContent = "—"; $("o_tot").textContent = "—"; $("poseSteps").textContent = "";
+    erreur("poseErr", err); marquer(["g_dec","g_decC","g_emb"], err);
+  }
+  return r;
+}
+function majApres(){
+  marquer(["t_coupe","t_recul"]);
+  try {
+    var c = lire("t_coupe", "coupe faite", true);
+    var r = lire("t_recul", "recul", true);
+    if (r > c) throw new Saisie("Le recul (" + fL(r) + ") est plus grand que la coupe (" + fL(c) + ") : impossible. Vérifie que tu as mesuré le recul perpendiculairement aux axes.", "t_recul");
+    var a = Math.asin(r / c) / DEG;
+    controleAngle(a, "Angle retrouvé");
+    lastTabAngle = a;
+    $("o_ang").textContent = fA(a) + "  (≈ " + fA5(a) + ")";
+    $("apresSteps").textContent =
+      "sin(angle) = recul ÷ coupe = " + fS(r) + " ÷ " + fS(c) + " = " + f3(r / c) + "\n" +
+      "Angle réel = arcsin(" + f3(r / c) + ") = " + fA(a);
+    $("useAngle").disabled = false;
+    erreur("apresErr", null);
+    return { c: c, r: r, a: a };
+  } catch(e){
+    lastTabAngle = null;
+    $("o_ang").textContent = "—"; $("apresSteps").textContent = ""; $("useAngle").disabled = true;
+    erreur("apresErr", e); marquer(["t_coupe","t_recul"], e);
+    return null;
+  }
+}
+
+/* ---------- schéma SVG ---------- */
+function el(tag, attrs, txt){
+  var n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (var k in attrs) n.setAttribute(k, attrs[k]);
+  if (txt !== undefined) n.textContent = txt;
+  return n;
+}
+function dessiner(angle, info){
+  var svg = $("schema"); while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var W = 360, Hh = 230;
+  var css = getComputedStyle(document.documentElement);
+  var C = function(v){ return css.getPropertyValue(v).trim(); };
+  var defs = el("defs", {});
+  var mk = el("marker", { id: "fl", viewBox: "0 0 10 10", refX: "5", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+  mk.appendChild(el("path", { d: "M0,0 L10,5 L0,10 z", fill: C("--txt") }));
+  defs.appendChild(mk); svg.appendChild(defs);
+
+  if (angle === null){
+    svg.appendChild(el("text", { x: W/2, y: Hh/2, "text-anchor": "middle", class: "mute" }, "Angle réel invalide : pas de schéma"));
+    return;
+  }
+  var th = angle * DEG;
+  var y1 = 55, H = 120, x1 = 95, run;
+  run = H / Math.tan(th);
+  if (run > 190){ run = 190; H = run * Math.tan(th); }
+  var y2 = y1 + H, x2 = x1 + run;
+
+  // axes
+  svg.appendChild(el("line", { x1: 8, y1: y1, x2: W - 8, y2: y1, stroke: C("--axe"), "stroke-dasharray": "6 4" }));
+  svg.appendChild(el("line", { x1: 8, y1: y2, x2: W - 8, y2: y2, stroke: C("--axe"), "stroke-dasharray": "6 4" }));
+  svg.appendChild(el("text", { x: 10, y: y1 - 6, class: "mute" }, "axe 1"));
+  svg.appendChild(el("text", { x: 10, y: y2 + 28, class: "mute" }, "axe 2"));
+
+  // gaine (trait épais) : arrivée, gaine droite, départ
+  var pts = "20," + y1 + " " + x1 + "," + y1 + " " + x2 + "," + y2 + " " + Math.min(W - 20, x2 + 120) + "," + y2;
+  svg.appendChild(el("polyline", { points: pts, fill: "none", stroke: C("--gaine"), "stroke-width": 16, "stroke-linejoin": "round" }));
+  svg.appendChild(el("polyline", { points: pts, fill: "none", stroke: C("--txt"), "stroke-width": 1.2 }));
+
+  // pièces biaises : un tronçon coloré juste après chaque coude
+  var ux = Math.cos(th), uy = Math.sin(th);
+  if (state.mode === "biais" && info.biais > 0){
+    var l = 16;
+    svg.appendChild(el("line", { x1: x1, y1: y1, x2: x1 + ux * l, y2: y1 + uy * l, stroke: C("--biais"), "stroke-width": 16 }));
+    svg.appendChild(el("line", { x1: x2, y1: y2, x2: x2 - ux * l, y2: y2 - uy * l, stroke: C("--biais"), "stroke-width": 16 }));
+    svg.appendChild(el("text", { x: x1 + 16, y: y1 - 12, fill: C("--biais") }, "pièce biaise " + fN(info.biais)));
+  }
+  // coudes
+  [[x1, y1, "coude 1"], [x2, y2, "coude 2"]].forEach(function(c, i){
+    svg.appendChild(el("circle", { cx: c[0], cy: c[1], r: 5, fill: C("--acc") }));
+    svg.appendChild(el("text", { x: c[0] + (i ? 8 : -8), y: c[1] + (i ? -12 : 24), "text-anchor": i ? "start" : "end" }, c[2]));
+  });
+  // arc d'angle au coude 1
+  var R = 34;
+  svg.appendChild(el("path", { d: "M" + (x1 + R) + "," + y1 + " A" + R + "," + R + " 0 0 1 " + (x1 + R * ux) + "," + (y1 + R * uy), fill: "none", stroke: C("--acc"), "stroke-width": 2 }));
+  var am = th / 2;
+  svg.appendChild(el("text", { x: x1 + (R + 6) * Math.cos(am), y: y1 + (R + 6) * Math.sin(am) + 10, fill: C("--acc"), "font-weight": "700" }, fA(angle)));
+
+  // cote du décalage (axe à axe), à gauche
+  var xc = 40;
+  svg.appendChild(el("line", { x1: xc, y1: y1 + 3, x2: xc, y2: y2 - 3, stroke: C("--txt"), "marker-start": "url(#fl)", "marker-end": "url(#fl)" }));
+  var decTxt = info.D !== undefined ? fN(info.D) : "décalage";
+  var tY = (y1 + y2) / 2;
+  svg.appendChild(el("text", { x: xc - 4, y: tY, "text-anchor": "middle", transform: "rotate(-90 " + (xc - 6) + " " + tY + ")" }, decTxt));
+
+  // libellé le long de la gaine droite
+  var mx = (x1 + x2) / 2, my = (y1 + y2) / 2, lab = "gaine droite";
+  if (info.vis !== undefined) lab = "visible " + fN(info.vis);
+  if (info.coupe !== undefined) lab = "couper " + fN(info.coupe);
+  if (info.cFaite !== undefined) lab = "coupé " + fN(info.cFaite);
+  svg.appendChild(el("text", { x: mx + 14, y: my + 4 }, lab));
+
+  // dépassement / recul perpendiculaire : axe visé au-dessus de l'axe 2
+  if (info.dep !== undefined || info.r !== undefined){
+    var yv = y2 - 22, val = info.dep !== undefined ? info.dep : info.r;
+    var xd = Math.min(W - 30, x2 + 95);
+    svg.appendChild(el("line", { x1: x2 - 10, y1: yv, x2: W - 8, y2: yv, stroke: C("--err"), "stroke-dasharray": "3 3" }));
+    svg.appendChild(el("text", { x: W - 10, y: yv - 5, "text-anchor": "end", fill: C("--err") }, info.dep !== undefined ? "axe visé" : "après coupe"));
+    svg.appendChild(el("line", { x1: xd, y1: yv + 2, x2: xd, y2: y2 - 2, stroke: C("--err"), "marker-start": "url(#fl)", "marker-end": "url(#fl)" }));
+    svg.appendChild(el("text", { x: xd + 6, y: y2 + 28, "text-anchor": "end", fill: C("--err") }, (info.dep !== undefined ? "dépassement " : "recul ") + fN(val)));
+  }
+}
+
+/* ---------- tout recalculer ---------- */
+function tout(){
+  var A = null;
+  marquer(["a_connu","b_coude","b_larg","b_biais","p_d","p_L"]);
+  try {
+    A = calcAngle();
+    $("angleBig").textContent = fA5(A.a);
+    $("angleSub").textContent = "arrondi à 0,5° · au dixième : " + fA(A.a) + " · sin " + f3(A.sin) + " · cos " + f3(A.cos);
+    $("angleSteps").textContent = A.steps.join("\n");
+    erreur("angleErr", null);
+  } catch(e){
+    A = null;
+    $("angleBig").textContent = "—"; $("angleSub").textContent = ""; $("angleSteps").textContent = "";
+    erreur("angleErr", e); marquer(["a_connu","b_coude","b_larg","b_biais","p_d","p_L"], e);
+  }
+  majTableau(); majInverse();
+  var rd = majDepassement(A), rp = majPose(A), ra = majApres();
+
+  var info = {};
+  if (A && state.mode === "biais") info.biais = A.extra.biais;
+  if (state.tab === "dep" && rd){ info.dep = rd.dep; info.coupe = rd.coupe; }
+  if (state.tab === "pose" && rp){ info.D = rp.D; info.vis = rp.vis; }
+  if (state.tab === "apres"){
+    if (ra){ info.r = ra.r; info.cFaite = ra.c; }
+    dessiner(ra ? ra.a : null, info);
+  } else {
+    dessiner(A ? A.a : null, info);
+  }
+  sauver();
+}
+
+/* ---------- interface ---------- */
+function appliquerMode(){
+  document.querySelectorAll("#modeSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.mode === state.mode); });
+  document.querySelectorAll("[data-panel]").forEach(function(p){ p.hidden = p.dataset.panel !== state.mode; });
+}
+function appliquerTab(){
+  document.querySelectorAll("#tabs button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.tab === state.tab); });
+  document.querySelectorAll("[data-tabpanel]").forEach(function(p){ p.hidden = p.dataset.tabpanel !== state.tab; });
+}
+function sauver(){
+  try {
+    var o = { mode: state.mode, tab: state.tab, v: {} };
+    FIELDS.forEach(function(id){ o.v[id] = $(id).value; });
+    localStorage.setItem(KEY, JSON.stringify(o));
+  } catch(e){ /* stockage indisponible : on continue sans */ }
+}
+function charger(){
+  try {
+    var o = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (!o) return;
+    if (o.mode === "connu" || o.mode === "biais" || o.mode === "pente") state.mode = o.mode;
+    if (o.tab === "dep" || o.tab === "pose" || o.tab === "apres") state.tab = o.tab;
+    if (o.v) FIELDS.forEach(function(id){ if (typeof o.v[id] === "string") $(id).value = o.v[id]; });
+  } catch(e){ /* stockage illisible : on garde les valeurs par défaut */ }
+}
+
+document.querySelectorAll("#modeSeg button").forEach(function(b){
+  b.addEventListener("click", function(){ state.mode = b.dataset.mode; appliquerMode(); tout(); });
+});
+document.querySelectorAll("#tabs button").forEach(function(b){
+  b.addEventListener("click", function(){ state.tab = b.dataset.tab; appliquerTab(); tout(); });
+});
+FIELDS.forEach(function(id){ $(id).addEventListener("input", tout); });
+$("useAngle").addEventListener("click", function(){
+  if (lastTabAngle === null) return;
+  $("a_connu").value = virg(lastTabAngle.toFixed(2));
+  state.mode = "connu"; appliquerMode(); tout();
+  $("angleCard").scrollIntoView({ behavior: "smooth" });
+});
+if (window.matchMedia){
+  var mq = window.matchMedia("(prefers-color-scheme: dark)");
+  if (mq.addEventListener) mq.addEventListener("change", tout);
+}
+
+charger(); appliquerMode(); appliquerTab(); tout();
+})();
+/* Hors réseau (seulement en ligne, sans effet si le fichier est ouvert en local) */
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function(){});
+</script>
+</body>
+</html>

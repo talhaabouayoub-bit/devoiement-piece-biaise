@@ -1,0 +1,16 @@
+{
+  "name": "Dévoiement – pièce biaise",
+  "short_name": "Dévoiement",
+  "description": "Angle réel avec pièce biaise, coupe de la gaine droite, recul de la suite du réseau.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a66c2",
+  "theme_color": "#0a66c2",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
