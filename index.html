@@ -46,6 +46,8 @@ input{width:100%;min-width:0;font:inherit;font-size:22px;padding:10px 12px;min-h
   border:1px solid var(--line);background:var(--bg);color:var(--txt)}
 input:focus{outline:2px solid var(--acc);border-color:var(--acc)}
 input.bad{border-color:var(--err);outline-color:var(--err)}
+.coef{font-size:16px;font-weight:600;color:var(--mute);margin:4px 0 2px}
+.coef span{font-size:34px;font-weight:700;color:var(--acc);margin-left:6px}
 .big{font-size:44px;font-weight:700;line-height:1.1;margin:6px 0 0}
 .sub{color:var(--mute);font-size:14px}
 .res{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
@@ -103,7 +105,7 @@ li{margin:4px 0}
       <div class="full"><label for="b_biais">Biais (mm)</label><input id="b_biais" inputmode="decimal" autocomplete="off" value="150"></div>
     </div>
     <table id="tbl" aria-label="Biais vers angle réel">
-      <thead><tr><th>Biais</th><th>Angle ajouté</th><th>Angle réel</th></tr></thead>
+      <thead><tr><th>Biais</th><th>+ angle</th><th>Angle réel</th><th>Coef</th></tr></thead>
       <tbody></tbody>
     </table>
     <div class="err" id="tblErr"></div>
@@ -125,6 +127,7 @@ li{margin:4px 0}
   </div>
 
   <div class="big" id="angleBig">—</div>
+  <div class="coef" id="angleCoefBox">Coef <span id="angleCoef">—</span></div>
   <div class="sub" id="angleSub"></div>
   <div class="err" id="angleErr"></div>
   <div class="steps" id="angleSteps"></div>
@@ -156,7 +159,7 @@ li{margin:4px 0}
   <p class="hint"><b>D'axe à axe</b> : mesuré entre les lignes médianes des deux gaines, perpendiculairement à elles. Assemblage cadre contre cadre : la longueur calculée est celle de la gaine d'un cadre à l'autre, à fabriquer ou à couper telle quelle.</p>
   <div class="grid">
     <div class="full"><label for="g_dec">Décalage à rattraper, d'axe à axe (mm)</label><input id="g_dec" inputmode="decimal" autocomplete="off" value="1445"></div>
-    <div class="full"><label for="g_decC">Décalage obtenu avec les deux coudes (et pièces biaises) assemblés cadre contre cadre, sans gaine (mm)</label><input id="g_decC" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
+    <div class="full"><label for="g_decC">Décalage des deux coudes à nu : cadre contre cadre, sans gaine, pièces biaises comprises (mm)</label><input id="g_decC" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
   </div>
   <div class="res">
     <div class="main"><div class="k">Longueur de gaine, cadre à cadre</div><div class="v" id="o_vis">—</div></div>
@@ -273,7 +276,7 @@ function calcAngle(){
     extra = { d: d, L: L };
   }
   controleAngle(a, "Angle réel");
-  return { a: a, sin: Math.sin(a * DEG), cos: Math.cos(a * DEG), steps: steps, extra: extra };
+  return { a: a, sin: Math.sin(a * DEG), cos: Math.cos(a * DEG), coef: 1 / Math.sin(a * DEG), steps: steps, extra: extra };
 }
 
 /* ---------- tableau biais → angle + calcul inverse ---------- */
@@ -290,7 +293,7 @@ function majTableau(){
     var delta = Math.atan(b / larg) / DEG, a = coude + delta;
     var tr = document.createElement("tr");
     if (cur !== null && Math.abs(cur - b) < 1e-9) tr.className = "cur";
-    tr.innerHTML = "<td>" + b + " mm</td><td>+ " + fA(delta) + "</td><td>" + (a > 90 ? "> 90° impossible" : fA(a)) + "</td>";
+    tr.innerHTML = "<td>" + b + " mm</td><td>+ " + fA(delta) + "</td><td>" + (a > 90 ? "> 90°" : fA(a)) + "</td><td>" + (a > 90 ? "—" : f3(1 / Math.sin(a * DEG))) + "</td>";
     tb.appendChild(tr);
   });
 }
@@ -326,8 +329,8 @@ function majDepassement(A){
     $("o_prud").textContent = fL(prud);
     $("o_recul").textContent = fL(recul);
     var s = [];
-    s.push("Coupe = dépassement ÷ sin(angle réel)");
-    s.push("= " + fS(dep) + " ÷ sin(" + fA(A.a) + ") = " + fS(dep) + " ÷ " + f3(A.sin) + " = " + fL(coupe));
+    s.push("Coupe = dépassement × coef");
+    s.push("= " + fS(dep) + " × " + f3(A.coef) + " = " + fL(coupe));
     if (state.mode === "pente") s.push("ou : dépassement × L ÷ d = " + fS(dep) + " × " + fS(A.extra.L) + " ÷ " + fS(A.extra.d) + " = " + fL(dep * A.extra.L / A.extra.d));
     s.push("Première coupe prudente = " + fN(coupe) + " − 10 = " + fL(prud));
     s.push("Recul de la suite = coupe × cos(angle réel)");
@@ -347,13 +350,13 @@ function majPose(A){
   try {
     if (!A) throw new Saisie("Corrige d'abord l'angle réel en haut.");
     var D = lire("g_dec", "décalage à rattraper", true);
-    var Dc = lire("g_decC", "décalage des coudes assemblés", false);
-    if (Dc > D) throw new Saisie("Le décalage des coudes assemblés (" + fL(Dc) + ") dépasse le décalage à rattraper (" + fL(D) + ") : même sans gaine tu passerais l'axe. Impossible avec ces coudes.", "g_decC");
+    var Dc = lire("g_decC", "décalage des coudes à nu", false);
+    if (Dc > D) throw new Saisie("Le décalage des coudes à nu (" + fL(Dc) + ") dépasse le décalage à rattraper (" + fL(D) + ") : même sans gaine tu passerais l'axe. Impossible avec ces coudes.", "g_decC");
     var vis = (D - Dc) / A.sin;
     $("o_vis").textContent = fL(vis);
     $("poseSteps").textContent =
-      "Longueur cadre à cadre = (décalage − décalage des coudes) ÷ sin(angle réel)\n" +
-      "= (" + fS(D) + " − " + fS(Dc) + ") ÷ sin(" + fA(A.a) + ") = " + fS(D - Dc) + " ÷ " + f3(A.sin) + " = " + fL(vis);
+      "Longueur cadre à cadre = (décalage − décalage à nu) × coef\n" +
+      "= (" + fS(D) + " − " + fS(Dc) + ") × " + f3(A.coef) + " = " + fS(D - Dc) + " × " + f3(A.coef) + " = " + fL(vis);
     erreur("poseErr", null);
     r = { D: D, vis: vis };
   } catch(err){
@@ -475,12 +478,13 @@ function tout(){
   try {
     A = calcAngle();
     $("angleBig").textContent = fA5(A.a);
+    $("angleCoef").textContent = f3(A.coef);
     $("angleSub").textContent = "arrondi à 0,5° · au dixième : " + fA(A.a) + " · sin " + f3(A.sin) + " · cos " + f3(A.cos);
-    $("angleSteps").textContent = A.steps.join("\n");
+    $("angleSteps").textContent = A.steps.concat(["Coef = 1 ÷ sin(" + fA(A.a) + ") = 1 ÷ " + f3(A.sin) + " = " + f3(A.coef)]).join("\n");
     erreur("angleErr", null);
   } catch(e){
     A = null;
-    $("angleBig").textContent = "—"; $("angleSub").textContent = ""; $("angleSteps").textContent = "";
+    $("angleBig").textContent = "—"; $("angleCoef").textContent = "—"; $("angleSub").textContent = ""; $("angleSteps").textContent = "";
     erreur("angleErr", e); marquer(["a_connu","b_coude","b_larg","b_biais","p_d","p_L"], e);
   }
   majTableau(); majInverse();
