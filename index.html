@@ -129,6 +129,10 @@ li{margin:4px 0}
   <div class="big" id="angleBig">—</div>
   <div class="coef" id="angleCoefBox">Coef <span id="angleCoef">—</span></div>
   <div class="sub" id="angleSub"></div>
+  <table id="tblCoef" aria-label="Coefs des coudes courants">
+    <thead><tr><th>Coude</th><th>Coef (1 ÷ sin)</th></tr></thead>
+    <tbody></tbody>
+  </table>
   <div class="err" id="angleErr"></div>
   <div class="steps" id="angleSteps"></div>
 </section>
@@ -277,6 +281,17 @@ function calcAngle(){
   }
   controleAngle(a, "Angle réel");
   return { a: a, sin: Math.sin(a * DEG), cos: Math.cos(a * DEG), coef: 1 / Math.sin(a * DEG), steps: steps, extra: extra };
+}
+
+/* ---------- tableau des coefs des coudes courants ---------- */
+function majCoefs(aCourant){
+  var tb = document.querySelector("#tblCoef tbody"); tb.innerHTML = "";
+  [22.5, 30, 45, 60].forEach(function(a){
+    var tr = document.createElement("tr");
+    if (aCourant !== null && Math.abs(aCourant - a) < 0.05) tr.className = "cur";
+    tr.innerHTML = "<td>" + fS(a) + "°</td><td>" + f3(1 / Math.sin(a * DEG)) + "</td>";
+    tb.appendChild(tr);
+  });
 }
 
 /* ---------- tableau biais → angle + calcul inverse ---------- */
@@ -487,7 +502,7 @@ function tout(){
     $("angleBig").textContent = "—"; $("angleCoef").textContent = "—"; $("angleSub").textContent = ""; $("angleSteps").textContent = "";
     erreur("angleErr", e); marquer(["a_connu","b_coude","b_larg","b_biais","p_d","p_L"], e);
   }
-  majTableau(); majInverse();
+  majCoefs(A ? A.a : null); majTableau(); majInverse();
   var rd = majDepassement(A), rp = majPose(A), ra = majApres();
 
   var info = {};
