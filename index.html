@@ -117,7 +117,7 @@ li{margin:4px 0}
     <div class="grid">
       <div><label for="b_coude">Angle du coude (°)</label><input id="b_coude" inputmode="decimal" autocomplete="off" value="45"></div>
       <div><label for="b_larg">Largeur de la face (mm)</label><input id="b_larg" inputmode="decimal" autocomplete="off" value="900"></div>
-      <div class="full"><label for="b_biais">Biais (mm)</label><input id="b_biais" inputmode="decimal" autocomplete="off" value="150"></div>
+      <div class="full"><label for="b_biais">Biais (mm) — vide = sans pièce biaise</label><input id="b_biais" inputmode="decimal" autocomplete="off" value="150"></div>
     </div>
   </div>
 
@@ -296,11 +296,17 @@ function calcAngle(){
   } else if (state.mode === "biais"){
     var coude = lire("b_coude", "angle du coude", true);
     var larg = lire("b_larg", "largeur de la face", true);
-    var b = lire("b_biais", "biais", false);
+    // Biais vide = pas de pièce biaise : l'angle réel est celui du coude.
+    var bVide = $("b_biais").value.trim() === "";
+    var b = bVide ? 0 : lire("b_biais", "biais", false);
     var delta = Math.atan(b / larg) / DEG;
     a = coude + delta;
-    steps.push("Angle ajouté par la pièce biaise : arctan(" + fS(b) + " ÷ " + fS(larg) + ") = " + fA(delta));
-    steps.push("Angle réel : " + fS(coude) + " + " + virg(delta.toFixed(1)) + " = " + fA(a));
+    if (bVide){
+      steps.push("Biais vide : pas de pièce biaise, angle réel = angle du coude = " + fA(a));
+    } else {
+      steps.push("Angle ajouté par la pièce biaise : arctan(" + fS(b) + " ÷ " + fS(larg) + ") = " + fA(delta));
+      steps.push("Angle réel : " + fS(coude) + " + " + virg(delta.toFixed(1)) + " = " + fA(a));
+    }
     extra = { coude: coude, larg: larg, biais: b, delta: delta };
   } else {
     var d = lire("p_d", "d", true);

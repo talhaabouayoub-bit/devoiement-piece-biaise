@@ -1,6 +1,6 @@
 /* Hors réseau : les fichiers de l'app sont gardés sur le téléphone. Changer VERSION à chaque
  * mise en ligne, sinon le téléphone garde l'ancienne version. */
-const VERSION = 'devoiement-v5';
+const VERSION = 'devoiement-v6';
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 
 self.addEventListener('install', (e) => {
