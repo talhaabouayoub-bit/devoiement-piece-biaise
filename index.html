@@ -82,8 +82,9 @@ tr.cur td{font-weight:700;color:var(--acc)}
   font:inherit;font-weight:600;cursor:pointer}
 .btn:disabled{opacity:.4}
 svg{width:100%;height:auto;display:block}
-svg text{fill:var(--txt);font:12px -apple-system,sans-serif}
-svg .mute{fill:var(--mute)}
+svg text{font:12px -apple-system,sans-serif}
+svg text:not([fill]):not([style]):not(.mute){fill:var(--txt)}
+svg text.mute{fill:var(--mute)}
 ul{padding-left:20px;margin:6px 0}
 li{margin:4px 0}
 .warn{font-size:14px;color:var(--mute)}
@@ -203,7 +204,8 @@ li{margin:4px 0}
   </div>
   <div class="grid">
     <div class="full"><label for="g_dec">Décalage à rattraper, d'axe à axe (mm)</label><input id="g_dec" inputmode="decimal" autocomplete="off" value="1445"></div>
-    <div class="full"><label for="g_decC" id="g_decC_lbl">Décalage des deux coudes à nu : cadre contre cadre, sans gaine, pièces biaises comprises (mm)</label><input id="g_decC" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
+    <div class="full" id="g_decG_box"><label for="g_decG">Décalage des deux coudes seuls à nu : cadre contre cadre, sans gaine ni pièce biaise (mm)</label><input id="g_decG" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
+    <div class="full" id="g_decC_box"><label for="g_decC" id="g_decC_lbl">Décalage des deux coudes à nu : cadre contre cadre, sans gaine, pièces biaises comprises (mm)</label><input id="g_decC" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
   </div>
   <div class="res">
     <div class="main"><div class="k" id="o_vis_lbl">Longueur de gaine, cadre à cadre</div><div class="v" id="o_vis">—</div></div>
@@ -257,7 +259,7 @@ li{margin:4px 0}
 "use strict";
 var DEG = Math.PI / 180;
 var KEY = "devoiement-piece-biaise-v1";
-var FIELDS = ["a_connu","b_coude","b_larg","b_biais","b_voulu","p_d","p_L","d_dep","g_dec","g_decC","t_coupe","t_recul"];
+var FIELDS = ["a_connu","b_coude","b_larg","b_biais","b_voulu","p_d","p_L","d_dep","g_dec","g_decC","g_decG","t_coupe","t_recul"];
 var state = { mode: "biais", tab: "dep", ou: "pieces" };
 var lastTabAngle = null;
 
@@ -422,20 +424,23 @@ function appliquerOu(){
   $("ouHint").textContent = g
     ? "Pas de pièce rapportée : la gaine droite est coupée en biais aux deux bouts et va directement d'un coude à l'autre. Le biais vient du réglage en haut."
     : "Pièces biaises posées contre chaque coude ; la gaine droite est coupée d'équerre entre elles.";
-  $("g_decC_lbl").textContent = g
-    ? "Décalage des deux coudes seuls à nu : cadre contre cadre, sans gaine ni pièce biaise (mm)"
-    : (bia ? "Décalage des deux coudes à nu : cadre contre cadre, sans gaine, pièces biaises comprises (mm)"
-           : "Décalage des deux coudes à nu : cadre contre cadre, sans gaine (mm)");
+  // Deux champs distincts : la valeur « pièces rapportées » et la valeur « coupé dans la gaine » ne se mélangent pas.
+  $("g_decG_box").hidden = !g;
+  $("g_decC_box").hidden = g;
+  $("g_decC_lbl").textContent = bia
+    ? "Décalage des deux coudes à nu : cadre contre cadre, sans gaine, pièces biaises comprises (mm)"
+    : "Décalage des deux coudes à nu : cadre contre cadre, sans gaine (mm)";
   $("o_vis_lbl").textContent = g ? "Longueur de la gaine biaisée, sur chaque longue face" : "Longueur de gaine, cadre à cadre";
 }
 function majPose(A){
   var r = null;
-  marquer(["g_dec","g_decC"]);
+  var idNu = gaineBiaisee() ? "g_decG" : "g_decC";
+  marquer(["g_dec","g_decC","g_decG"]);
   try {
     if (!A) throw new Saisie("Corrige d'abord l'angle réel en haut.");
     var D = lire("g_dec", "décalage à rattraper", true);
-    var Dc = lire("g_decC", "décalage des coudes à nu", false);
-    if (Dc > D) throw new Saisie("Le décalage des coudes à nu (" + fL(Dc) + ") dépasse le décalage à rattraper (" + fL(D) + ") : même sans gaine tu passerais l'axe. Impossible avec ces coudes.", "g_decC");
+    var Dc = lire(idNu, "décalage des coudes à nu", false);
+    if (Dc > D) throw new Saisie("Le décalage des coudes à nu (" + fL(Dc) + ") dépasse le décalage à rattraper (" + fL(D) + ") : même sans gaine tu passerais l'axe. Impossible avec ces coudes.", idNu);
     var vis = (D - Dc) / A.sin;
     $("o_vis").textContent = fL(vis);
     var s = [
@@ -458,7 +463,7 @@ function majPose(A){
     r = { D: D, vis: vis };
   } catch(err){
     ["o_vis","o_bout","o_ouv","o_av"].forEach(function(id){ $(id).textContent = "—"; }); $("poseSteps").textContent = "";
-    erreur("poseErr", err); marquer(["g_dec","g_decC"], err);
+    erreur("poseErr", err); marquer(["g_dec","g_decC","g_decG"], err);
   }
   return r;
 }
@@ -516,7 +521,7 @@ function dessiner(angle, info){
   // axes
   svg.appendChild(el("line", { x1: 8, y1: y1, x2: W - 8, y2: y1, stroke: C("--axe"), "stroke-dasharray": "6 4" }));
   svg.appendChild(el("line", { x1: 8, y1: y2, x2: W - 8, y2: y2, stroke: C("--axe"), "stroke-dasharray": "6 4" }));
-  svg.appendChild(el("text", { x: 10, y: y1 - 6, class: "mute" }, "axe 1"));
+  svg.appendChild(el("text", { x: 10, y: y1 - 14, class: "mute" }, "axe 1"));
   svg.appendChild(el("text", { x: 10, y: y2 + 28, class: "mute" }, "axe 2"));
 
   // gaine (trait épais) : arrivée, gaine droite, départ
