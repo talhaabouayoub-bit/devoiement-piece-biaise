@@ -211,6 +211,11 @@ li{margin:4px 0}
     <div data-ou-panel="gaine"><div class="k">Largeur du bout coupé (face du dévoiement)</div><div class="v" id="o_ouv">—</div></div>
     <div data-ou-panel="gaine"><div class="k">Avance de la gaine dans le sens des axes</div><div class="v" id="o_av">—</div></div>
   </div>
+  <div data-ou-panel="gaine" id="pieceBox">
+    <div class="zone" style="margin-top:12px">La pièce à couper</div>
+    <svg id="piece" viewBox="0 0 360 170" role="img" aria-label="Gaine coupée en biais, cotée"></svg>
+    <p class="hint">Vue à plat de la face du dévoiement, pas à l'échelle (biais grossi). Les deux coupes sont parallèles : le biais est pris sur une face au premier bout, sur l'autre face au second.</p>
+  </div>
   <div class="err" id="poseErr"></div>
   <div class="steps" id="poseSteps"></div>
 </section>
@@ -521,7 +526,22 @@ function dessiner(angle, info){
 
   // pièces biaises : un tronçon coloré juste après chaque coude
   var ux = Math.cos(th), uy = Math.sin(th);
-  if (state.mode === "biais" && info.biais > 0){
+  if (gaineBiaisee() && info.biais > 0){
+    // Gaine coupée en biais : parallélogramme. Les deux coupes sont parallèles au cadre
+    // des coudes (perpendiculaires à la direction du coude, angle réel − δ).
+    // δ est grossi à 20° mini pour rester lisible (schéma de principe).
+    var dv = Math.max(info.delta || 0, 20) * DEG, hw = 11 / Math.cos(dv);
+    var cx = -Math.sin(th - dv), cy = Math.cos(th - dv);
+    var A1 = [x1 + cx * hw, y1 + cy * hw], B1 = [x1 - cx * hw, y1 - cy * hw];
+    var A2 = [x2 + cx * hw, y2 + cy * hw], B2 = [x2 - cx * hw, y2 - cy * hw];
+    var P = function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); };
+    svg.appendChild(el("polygon", { points: [A1, A2, B2, B1].map(P).join(" "), fill: C("--gaine"), stroke: C("--txt"), "stroke-width": 1.2 }));
+    [[A1, B1], [A2, B2]].forEach(function(c){
+      svg.appendChild(el("line", { x1: c[0][0], y1: c[0][1], x2: c[1][0], y2: c[1][1], stroke: C("--biais"), "stroke-width": 3.5, "stroke-linecap": "round" }));
+    });
+    // cote du décalage de coupe à chaque bout, côté où la face dépasse
+
+  } else if (state.mode === "biais" && info.biais > 0){
     var l = 16;
     svg.appendChild(el("line", { x1: x1, y1: y1, x2: x1 + ux * l, y2: y1 + uy * l, stroke: C("--biais"), "stroke-width": 16 }));
     svg.appendChild(el("line", { x1: x2, y1: y2, x2: x2 - ux * l, y2: y2 - uy * l, stroke: C("--biais"), "stroke-width": 16 }));
@@ -563,6 +583,38 @@ function dessiner(angle, info){
   }
 }
 
+function dessinerPiece(L, b, W){
+  var svg = $("piece"); while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var css = getComputedStyle(document.documentElement);
+  var C = function(v){ return css.getPropertyValue(v).trim(); };
+  var x0 = 46, yT = 52, yB = 112, Lp = 236;
+  var s = b > 0 ? Math.max(22, Math.min(50, Lp * b / L)) : 0;
+  var TL = [x0 + s, yT], TR = [x0 + s + Lp, yT], BL = [x0, yB], BR = [x0 + Lp, yB];
+  var P = function(p){ return p[0] + "," + p[1]; };
+  svg.appendChild(el("polygon", { points: [TL, TR, BR, BL].map(P).join(" "), fill: C("--gaine"), stroke: C("--txt"), "stroke-width": 1.2 }));
+  [[TL, BL], [TR, BR]].forEach(function(c){
+    svg.appendChild(el("line", { x1: c[0][0], y1: c[0][1], x2: c[1][0], y2: c[1][1], stroke: C("--biais"), "stroke-width": 3.5, "stroke-linecap": "round" }));
+  });
+  var orange = "fill:" + C("--biais");
+  function t(x, y, txt, anc, st){ var a = { x: x, y: y, "text-anchor": anc || "middle", "font-weight": "700" }; if (st) a.style = st; svg.appendChild(el("text", a, txt)); }
+  // longueurs des deux faces
+  t((TL[0] + TR[0]) / 2, yT - 26, fN(L) + " mm");
+  t((BL[0] + BR[0]) / 2, yB + 34, fN(L) + " mm");
+  svg.appendChild(el("line", { x1: TL[0], y1: yT - 20, x2: TR[0], y2: yT - 20, stroke: C("--txt"), "marker-start": "url(#fl2)", "marker-end": "url(#fl2)" }));
+  svg.appendChild(el("line", { x1: BL[0], y1: yB + 20, x2: BR[0], y2: yB + 20, stroke: C("--txt"), "marker-start": "url(#fl2)", "marker-end": "url(#fl2)" }));
+  // biais à chaque bout : en haut à gauche, en bas à droite
+  if (b > 0){
+    svg.appendChild(el("line", { x1: BL[0], y1: yB, x2: BL[0], y2: yT - 6, stroke: C("--biais"), "stroke-dasharray": "3 3" }));
+    svg.appendChild(el("line", { x1: TR[0], y1: yT, x2: TR[0], y2: yB + 6, stroke: C("--biais"), "stroke-dasharray": "3 3" }));
+    t(BL[0] + s / 2, yT - 4, fN(b), "middle", orange);
+    t(BR[0] + s / 2, yB + 14, fN(b), "middle", orange);
+  }
+  // largeur
+  t(x0 - 10, (yT + yB) / 2 + 4, fN(W), "end");
+  var defs = el("defs", {}), mk = el("marker", { id: "fl2", viewBox: "0 0 10 10", refX: "5", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+  mk.appendChild(el("path", { d: "M0,0 L10,5 L0,10 z", fill: C("--txt") })); defs.appendChild(mk); svg.appendChild(defs);
+}
+
 /* ---------- tout recalculer ---------- */
 function tout(){
   var A = null;
@@ -584,9 +636,11 @@ function tout(){
   var rd = majDepassement(A), rp = majPose(A), ra = majApres();
 
   var info = {};
-  if (A && state.mode === "biais") info.biais = A.extra.biais;
+  if (A && state.mode === "biais"){ info.biais = A.extra.biais; info.delta = A.extra.delta; }
   if (state.tab === "dep" && rd){ info.dep = rd.dep; info.coupe = rd.coupe; }
   if (state.tab === "pose" && rp){ info.D = rp.D; info.vis = rp.vis; }
+  if (rp && A && gaineBiaisee()){ $("pieceBox").hidden = false; dessinerPiece(rp.vis, A.extra.biais, A.extra.larg); }
+  else $("pieceBox").hidden = true;
   if (state.tab === "apres"){
     if (ra){ info.r = ra.r; info.cFaite = ra.c; }
     dessiner(ra ? ra.a : null, info);
