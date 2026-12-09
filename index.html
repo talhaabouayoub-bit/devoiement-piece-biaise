@@ -193,12 +193,23 @@ li{margin:4px 0}
 <section class="card" data-tabpanel="pose">
   <h2>Calculer la gaine avant pose</h2>
   <p class="hint"><b>D'axe à axe</b> : mesuré entre les lignes médianes des deux gaines, perpendiculairement à elles. Assemblage cadre contre cadre : la longueur calculée est celle de la gaine d'un cadre à l'autre, à fabriquer ou à couper telle quelle.</p>
+  <div id="ouBox">
+    <div class="zone">Où est le biais ?</div>
+    <div class="seg" id="ouSeg">
+      <button type="button" data-ou="pieces">Pièces biaises rapportées</button>
+      <button type="button" data-ou="gaine">Coupé dans la gaine</button>
+    </div>
+    <p class="hint" id="ouHint"></p>
+  </div>
   <div class="grid">
     <div class="full"><label for="g_dec">Décalage à rattraper, d'axe à axe (mm)</label><input id="g_dec" inputmode="decimal" autocomplete="off" value="1445"></div>
-    <div class="full"><label for="g_decC">Décalage des deux coudes à nu : cadre contre cadre, sans gaine, pièces biaises comprises (mm)</label><input id="g_decC" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
+    <div class="full"><label for="g_decC" id="g_decC_lbl">Décalage des deux coudes à nu : cadre contre cadre, sans gaine, pièces biaises comprises (mm)</label><input id="g_decC" inputmode="decimal" autocomplete="off" placeholder="à mesurer"></div>
   </div>
   <div class="res">
-    <div class="main"><div class="k">Longueur de gaine, cadre à cadre</div><div class="v" id="o_vis">—</div></div>
+    <div class="main"><div class="k" id="o_vis_lbl">Longueur de gaine, cadre à cadre</div><div class="v" id="o_vis">—</div></div>
+    <div data-ou-panel="gaine"><div class="k">Décalage de la coupe à chaque bout (= biais)</div><div class="v" id="o_bout">—</div></div>
+    <div data-ou-panel="gaine"><div class="k">Largeur du bout coupé (face du dévoiement)</div><div class="v" id="o_ouv">—</div></div>
+    <div data-ou-panel="gaine"><div class="k">Avance de la gaine dans le sens des axes</div><div class="v" id="o_av">—</div></div>
   </div>
   <div class="err" id="poseErr"></div>
   <div class="steps" id="poseSteps"></div>
@@ -242,7 +253,7 @@ li{margin:4px 0}
 var DEG = Math.PI / 180;
 var KEY = "devoiement-piece-biaise-v1";
 var FIELDS = ["a_connu","b_coude","b_larg","b_biais","b_voulu","p_d","p_L","d_dep","g_dec","g_decC","t_coupe","t_recul"];
-var state = { mode: "biais", tab: "dep" };
+var state = { mode: "biais", tab: "dep", ou: "pieces" };
 var lastTabAngle = null;
 
 function $(id){ return document.getElementById(id); }
@@ -397,6 +408,21 @@ function majDepassement(A){
   }
   return r;
 }
+function gaineBiaisee(){ return state.mode === "biais" && state.ou === "gaine"; }
+function appliquerOu(){
+  var bia = state.mode === "biais", g = gaineBiaisee();
+  $("ouBox").hidden = !bia;
+  document.querySelectorAll("#ouSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.ou === state.ou); });
+  document.querySelectorAll("[data-ou-panel]").forEach(function(p){ p.hidden = !g; });
+  $("ouHint").textContent = g
+    ? "Pas de pièce rapportée : la gaine droite est coupée en biais aux deux bouts et va directement d'un coude à l'autre. Le biais vient du réglage en haut."
+    : "Pièces biaises posées contre chaque coude ; la gaine droite est coupée d'équerre entre elles.";
+  $("g_decC_lbl").textContent = g
+    ? "Décalage des deux coudes seuls à nu : cadre contre cadre, sans gaine ni pièce biaise (mm)"
+    : (bia ? "Décalage des deux coudes à nu : cadre contre cadre, sans gaine, pièces biaises comprises (mm)"
+           : "Décalage des deux coudes à nu : cadre contre cadre, sans gaine (mm)");
+  $("o_vis_lbl").textContent = g ? "Longueur de la gaine biaisée, sur chaque longue face" : "Longueur de gaine, cadre à cadre";
+}
 function majPose(A){
   var r = null;
   marquer(["g_dec","g_decC"]);
@@ -407,13 +433,26 @@ function majPose(A){
     if (Dc > D) throw new Saisie("Le décalage des coudes à nu (" + fL(Dc) + ") dépasse le décalage à rattraper (" + fL(D) + ") : même sans gaine tu passerais l'axe. Impossible avec ces coudes.", "g_decC");
     var vis = (D - Dc) / A.sin;
     $("o_vis").textContent = fL(vis);
-    $("poseSteps").textContent =
-      "Longueur cadre à cadre = (décalage − décalage à nu) × coef\n" +
-      "= (" + fS(D) + " − " + fS(Dc) + ") × " + f3(A.coef) + " = " + fS(D - Dc) + " × " + f3(A.coef) + " = " + fL(vis);
+    var s = [
+      "Longueur cadre à cadre = (décalage − décalage à nu) × coef",
+      "= (" + fS(D) + " − " + fS(Dc) + ") × " + f3(A.coef) + " = " + fS(D - Dc) + " × " + f3(A.coef) + " = " + fL(vis)];
+    if (gaineBiaisee()){
+      var X = A.extra, ouv = X.larg / Math.cos(X.delta * DEG), av = vis * A.cos;
+      $("o_bout").textContent = fL(X.biais);
+      $("o_ouv").textContent = fL(ouv) + "  (+" + fN(ouv - X.larg) + ")";
+      $("o_av").textContent = fL(av);
+      s.push("Les deux longues faces font " + fL(vis) + " chacune.");
+      s.push("À chaque bout, la coupe est décalée de " + fL(X.biais) + " d'une face à l'autre :");
+      s.push("sur une face au premier bout, sur l'AUTRE face au second → coupes parallèles.");
+      s.push("Contrôle : les deux faces doivent mesurer la même longueur.");
+      s.push("Bout coupé = " + fS(X.larg) + " ÷ cos(" + fA(X.delta) + ") = " + fL(ouv) + ", soit " + fN(ouv - X.larg) + " mm de plus que le cadre du coude.");
+      s.push("Avance dans le sens des axes = " + fN(vis) + " × cos(" + fA(A.a) + ") = " + fL(av) + " (coudes non compris)");
+    }
+    $("poseSteps").textContent = s.join("\n");
     erreur("poseErr", null);
     r = { D: D, vis: vis };
   } catch(err){
-    $("o_vis").textContent = "—"; $("poseSteps").textContent = "";
+    ["o_vis","o_bout","o_ouv","o_av"].forEach(function(id){ $(id).textContent = "—"; }); $("poseSteps").textContent = "";
     erreur("poseErr", err); marquer(["g_dec","g_decC"], err);
   }
   return r;
@@ -486,7 +525,7 @@ function dessiner(angle, info){
     var l = 16;
     svg.appendChild(el("line", { x1: x1, y1: y1, x2: x1 + ux * l, y2: y1 + uy * l, stroke: C("--biais"), "stroke-width": 16 }));
     svg.appendChild(el("line", { x1: x2, y1: y2, x2: x2 - ux * l, y2: y2 - uy * l, stroke: C("--biais"), "stroke-width": 16 }));
-    svg.appendChild(el("text", { x: x1 + 16, y: y1 - 12, fill: C("--biais") }, "pièce biaise " + fN(info.biais)));
+    svg.appendChild(el("text", { x: x1 + 16, y: y1 - 12, fill: C("--biais") }, (state.ou === "gaine" ? "coupe biaise " : "pièce biaise ") + fN(info.biais)));
   }
   // coudes
   [[x1, y1, "coude 1"], [x2, y2, "coude 2"]].forEach(function(c, i){
@@ -527,6 +566,7 @@ function dessiner(angle, info){
 /* ---------- tout recalculer ---------- */
 function tout(){
   var A = null;
+  appliquerOu();
   marquer(["a_connu","b_coude","b_larg","b_biais","p_d","p_L"]);
   try {
     A = calcAngle();
@@ -567,7 +607,7 @@ function appliquerTab(){
 }
 function sauver(){
   try {
-    var o = { mode: state.mode, tab: state.tab, v: {} };
+    var o = { mode: state.mode, tab: state.tab, ou: state.ou, v: {} };
     FIELDS.forEach(function(id){ o.v[id] = $(id).value; });
     localStorage.setItem(KEY, JSON.stringify(o));
   } catch(e){ /* stockage indisponible : on continue sans */ }
@@ -578,12 +618,16 @@ function charger(){
     if (!o) return;
     if (o.mode === "connu" || o.mode === "biais" || o.mode === "pente") state.mode = o.mode;
     if (o.tab === "dep" || o.tab === "pose" || o.tab === "apres") state.tab = o.tab;
+    if (o.ou === "pieces" || o.ou === "gaine") state.ou = o.ou;
     if (o.v) FIELDS.forEach(function(id){ if (typeof o.v[id] === "string") $(id).value = o.v[id]; });
   } catch(e){ /* stockage illisible : on garde les valeurs par défaut */ }
 }
 
 document.querySelectorAll("#modeSeg button").forEach(function(b){
   b.addEventListener("click", function(){ state.mode = b.dataset.mode; appliquerMode(); tout(); });
+});
+document.querySelectorAll("#ouSeg button").forEach(function(b){
+  b.addEventListener("click", function(){ state.ou = b.dataset.ou; tout(); });
 });
 document.querySelectorAll("#tabs button").forEach(function(b){
   b.addEventListener("click", function(){ state.tab = b.dataset.tab; appliquerTab(); tout(); });
